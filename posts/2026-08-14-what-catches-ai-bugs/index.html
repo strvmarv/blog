@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What Actually Catches AI-Written Bugs — strvmarv</title>
+  <meta name="description" content="A 6,900-case test suite passed on every commit. It never had a chance at the bugs that shipped. Three failures, three blind spots, and what found them instead.">
+  <link rel="canonical" href="https://blog.paulmarv.in/posts/2026-08-14-what-catches-ai-bugs/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="strvmarv">
+  <meta property="og:title" content="What Actually Catches AI-Written Bugs">
+  <meta property="og:description" content="A 6,900-case test suite passed on every commit. It never had a chance at the bugs that shipped. Three failures, three blind spots, and what found them instead.">
+  <meta property="og:url" content="https://blog.paulmarv.in/posts/2026-08-14-what-catches-ai-bugs/">
+  <meta property="og:image" content="https://blog.paulmarv.in/og/what-catches-ai-bugs.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="What Actually Catches AI-Written Bugs">
+  <meta property="article:published_time" content="2026-08-14T00:00:00Z">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="What Actually Catches AI-Written Bugs">
+  <meta name="twitter:description" content="A 6,900-case test suite passed on every commit. It never had a chance at the bugs that shipped. Three failures, three blind spots, and what found them instead.">
+  <meta name="twitter:image" content="https://blog.paulmarv.in/og/what-catches-ai-bugs.jpg">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../theme.js"></script>
+</head>
+<body>
+
+<header>
+  <a href="/" class="logo">strvmarv</a>
+  <nav>
+    <a href="/">Posts</a>
+    <a href="https://github.com/strvmarv">GitHub</a>
+    <button class="theme-toggle">dark</button>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="post-meta">
+    <span>August 14, 2026</span>
+    <span class="tag">agents</span>
+    <span class="tag">code-review</span>
+    <span class="tag">testing</span>
+    <span class="tag">workflow</span>
+  </div>
+
+  <h1>What Actually Catches AI-Written Bugs</h1>
+  <p class="subtitle">A 6,900-case test suite passed on every commit. It never had a chance at the bugs that shipped. Three failures, three blind spots, and what found them instead.</p>
+
+  <p>I ship production code with coding agents every day. The test suite is about 6,900 cases across the backend and the front end. It runs on every commit and it is green.</p>
+
+  <p>It did not catch any of the three bugs below.</p>
+
+  <p>That is not a complaint about the tests. Every one of them is a good test. The point is narrower and more useful: agent-written code fails in a specific shape, and that shape lines up almost exactly with the places your verification does not reach. Not where it is wrong — where it is <em>absent</em>.</p>
+
+  <h2>1. The test that could not exist</h2>
+
+  <p>A table column needed to truncate long text. The agent wrote the CSS, wrote the tests, and the tests passed.</p>
+
+<pre class="tui-block"><span class="prompt">$</span> npm test
+
+<span class="dim">  Thread list — summary column</span>
+    <span class="prompt">✓</span> applies max-width to the summary cell
+    <span class="prompt">✓</span> adds the truncate class when text is long
+    <span class="prompt">✓</span> renders the full value in the title attribute
+
+<span class="bright">  1568 passing</span>
+</pre>
+
+  <p>In the browser, the column did not truncate. It never had.</p>
+
+  <p><code>max-width</code> is inert on a <code>&lt;td&gt;</code> under <code>table-layout: auto</code>. The browser sizes the column from content and ignores you. The CSS was there, the class was there, the attribute was there — and none of it did anything.</p>
+
+  <p>Here is the part worth sitting with: <strong>no test in that repository could have caught it.</strong> The suite runs on jsdom. jsdom has no layout engine. It parses CSS and stores it; it never computes a box. Asking it whether a column truncated is asking a question it has no machinery to answer. I could have written a hundred more tests and every one of them would have passed.</p>
+
+  <p>It was caught on the ninth review pass, by an agent whose instructions were to attack the change rather than confirm it.</p>
+
+  <h2>2. The tree I tested was not the tree I merged</h2>
+
+  <p>Two stacked branches, both green. 5,141 backend tests, 1,568 front end, zero failures. I was ready to merge.</p>
+
+  <p>Then I checked what <code>main</code> had done while I was working.</p>
+
+<pre class="tui-block"><span class="prompt">$</span> git log --oneline --left-right --count main...HEAD
+<span class="warn">16</span>	<span class="dim">3</span>
+
+<span class="prompt">$</span> git log --oneline main ^HEAD <span class="dim">| head -4</span>
+<span class="dim">7b2c700e  feat: two-phase ticket retrieval
+ 3a78db4a  refactor: collapse per-type reconcilers
+ a0b13eea  test: replace substitute predicates
+ 0d595e48  refactor: extract status enricher</span>
+</pre>
+
+  <p>Sixteen commits had landed. My green run described a tree that no longer existed anywhere. The merge would produce a third tree — mine plus theirs — that had never been tested, and the merge itself was clean, so nothing would warn me.</p>
+
+  <p>I re-ran everything on the merged result. It passed. That is not the point. The point is that <em>"tests pass"</em> had quietly stopped meaning <em>"the thing I am shipping works"</em>, and no tool in the pipeline was going to tell me.</p>
+
+  <p>Agents make this worse in a way that is easy to miss. They are fast, so branches live longer relative to how much lands around them, and they will confidently report <span class="bright">5,141 passing</span> without ever asking which tree that number describes. The number is true. The inference is not.</p>
+
+  <h2>3. Success that meant nothing had happened</h2>
+
+  <p>A sync job ran nightly for weeks. Every run reported success.</p>
+
+<pre class="tui-block"><span class="accent">checkpoint</span>
+
+  status                <span class="prompt">idle</span>
+  items_processed       <span class="dim">0</span>
+  consecutive_failures  <span class="dim">0</span>
+  last_succeeded_at     <span class="dim">02:10:22Z</span>
+</pre>
+
+  <p>The upstream API had been returning <span class="err">400</span> the entire time. The account had lost access to the project. Nothing had synced.</p>
+
+  <p>The code counted the items it dropped, then never read that counter. A run that dropped everything and a run with genuinely nothing to do produced identical output — <code>idle</code>, zero failures, watermark frozen at the last real success. The one metric that could have distinguished them was computed and discarded.</p>
+
+  <p>This is the failure mode I now look for first. An agent asked to handle errors will handle them: catch, count, carry on. Whether that count ever reaches something that can page you is a different question, in a different file, and nothing in the task description made it the agent's problem.</p>
+
+  <h2>The shape</h2>
+
+  <p>Three bugs, three different blind spots — the tooling could not see it, the process invalidated the evidence, the code discarded the signal. What they share is that in every case <strong>something reported success and was telling the truth.</strong> The test passed. The suite was green. The job succeeded. Every individual claim was accurate and the conclusion was wrong.</p>
+
+  <p>That is why linters and more tests do not close this gap. Both answer questions you already knew to ask. Agent-written code is unusually good at satisfying the checks it can see, which means the residue — what is left over after everything green is green — is where the bugs concentrate. It is not random. It is systematic, and it sits exactly where your verification stops.</p>
+
+  <p>What has actually worked for me is embarrassingly simple: a second agent, given the change and told to find what is wrong with it. Not "review this." Not "any suggestions?" Told, explicitly, that its job is to break the claim. It has no authorship to defend and it did not absorb the assumptions that produced the code, so it asks the questions the first agent had already ruled out.</p>
+
+  <p>That is the next post.</p>
+
+</div>
+
+</body>
+</html>
