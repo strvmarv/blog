@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How I Actually Work With Coding Agents — strvmarv</title>
+  <meta name="description" content="The loop I run every day: spec, plan, one agent per task, an adversary on every change, isolated worktrees, and a hard stop at each phase. Including the parts that did not survive contact.">
+  <link rel="canonical" href="https://blog.paulmarv.in/posts/2026-09-04-how-i-work-with-agents/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="strvmarv">
+  <meta property="og:title" content="How I Actually Work With Coding Agents">
+  <meta property="og:description" content="The loop I run every day: spec, plan, one agent per task, an adversary on every change, isolated worktrees, and a hard stop at each phase. Including the parts that did not survive contact.">
+  <meta property="og:url" content="https://blog.paulmarv.in/posts/2026-09-04-how-i-work-with-agents/">
+  <meta property="og:image" content="https://blog.paulmarv.in/og/how-i-work-with-agents.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="How I Actually Work With Coding Agents">
+  <meta property="article:published_time" content="2026-09-04T00:00:00Z">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="How I Actually Work With Coding Agents">
+  <meta name="twitter:description" content="The loop I run every day: spec, plan, one agent per task, an adversary on every change, isolated worktrees, and a hard stop at each phase. Including the parts that did not survive contact.">
+  <meta name="twitter:image" content="https://blog.paulmarv.in/og/how-i-work-with-agents.jpg">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../theme.js"></script>
+</head>
+<body>
+
+<header>
+  <a href="/" class="logo">strvmarv</a>
+  <nav>
+    <a href="/">Posts</a>
+    <a href="https://github.com/strvmarv">GitHub</a>
+    <button class="theme-toggle">dark</button>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="post-meta">
+    <span>September 4, 2026</span>
+    <span class="tag">agents</span>
+    <span class="tag">workflow</span>
+    <span class="tag">devtools</span>
+  </div>
+
+  <h1>How I Actually Work With Coding Agents</h1>
+  <p class="subtitle">The loop I run every day: spec, plan, one agent per task, an adversary on every change, isolated worktrees, and a hard stop at each phase. Including the parts that did not survive contact.</p>
+
+  <p>This is the loop, not a list of tips. Every arrow is there because skipping it cost me something.</p>
+
+<pre class="tui-block"><span class="accent">brainstorm</span>  <span class="dim">-&gt;</span>  design agreed in conversation, nothing written
+     <span class="dim">|</span>
+<span class="accent">spec</span>       <span class="dim">-&gt;</span>  committed document, reviewed before it is trusted
+     <span class="dim">|</span>
+<span class="accent">plan</span>       <span class="dim">-&gt;</span>  ordered tasks, each independently verifiable
+     <span class="dim">|</span>
+<span class="accent">worktree</span>   <span class="dim">-&gt;</span>  isolated checkout, branch cut from fresh origin
+     <span class="dim">|</span>
+  <span class="dim">for each task:</span>
+     <span class="dim">|</span>
+     <span class="dim">+--</span> <span class="accent">implement</span>   <span class="dim">fresh agent, one task, no history</span>
+     <span class="dim">+--</span> <span class="accent">review</span>      <span class="dim">separate agent, told to break it</span>
+     <span class="dim">+--</span> <span class="accent">adjudicate</span>  <span class="dim">every finding gets a verdict</span>
+     <span class="dim">+--</span> <span class="accent">fix</span>         <span class="dim">then loop until a pass is clean</span>
+     <span class="dim">|</span>
+<span class="accent">phase end</span>  <span class="dim">-&gt;</span>  handoff note, clear the session, stop
+</pre>
+
+  <h2>Spec and plan before code</h2>
+
+  <p>The first two steps produce no code, and they are the highest-leverage part.</p>
+
+  <p>The spec is a committed document, not a chat message. That matters because the conversation that produced it will be gone in an hour and the document will not. The plan turns it into ordered tasks, each small enough that one agent can finish it and each one verifiable on its own — if I cannot say how I would check a task, it is not a task yet, it is a wish.</p>
+
+  <p>Both get reviewed before anything is built on them. A flawed plan executed well is the most expensive failure available, because every task in it will look successful.</p>
+
+  <h2>One agent per task, no shared history</h2>
+
+  <p>Each task gets a fresh agent that knows the plan and nothing else. No accumulated conversation, no memory of the last four tasks.</p>
+
+  <p>The instinct is that continuity helps. It does not, and the reason is specific: a long-running agent carries forward every assumption it made earlier, including the wrong ones, and those assumptions are invisible because they were established rather than stated. A fresh agent reads the plan and asks about the thing the previous one had already decided was fine.</p>
+
+  <p>It also makes the plan the shared state instead of the transcript. If the plan is not clear enough for a stranger, I find out on the next task rather than at the end.</p>
+
+  <h2>An adversary on every change</h2>
+
+  <p>Then a second agent gets the diff and is told to find what is wrong with it. Not "review this" — find what is wrong. That difference is <a href="/posts/2026-08-21-agents-attacking-agents/">its own post</a>; the short version is that the author cannot audit reasoning it is still holding, and framing the reviewer as a critic rather than an approver changes what comes back.</p>
+
+  <p>Every finding gets a verdict. Fix it, or investigate and dismiss it with a written reason. Findings are claims, not defects, and some are wrong.</p>
+
+  <h2>Worktrees, and a limit on parallelism</h2>
+
+  <p>Each effort gets its own worktree — a separate checkout of the same repository on its own branch. Agents working in parallel do not share a working directory, so one does not stage another's half-finished edits or rebase a branch out from under a running task.</p>
+
+  <p>The branch always comes from a freshly fetched base. I learned that from a branch cut off a week-stale main, which merged cleanly and put a file at a path that had been renamed in between. Clean merge, green tests, silently wrong, and a follow-up PR to move it.</p>
+
+  <p>I cap concurrency at two. The limit is not technical — it is that I am the reviewer, and three agents produce findings faster than one human can adjudicate them. Past two, the queue is me.</p>
+
+  <h2>Stop at phase boundaries</h2>
+
+  <p>At the end of a phase I write a handoff note — what shipped, what is verified, what is deliberately left open — and clear the session.</p>
+
+  <p>Two reasons. Context degrades as it fills, and the degradation is not announced; quality drops before anything visibly breaks. And the note is a forcing function: writing down what is actually done surfaces the gap between what got built and what I believed got built. That gap is routinely larger than expected.</p>
+
+  <p>One warning, learned the hard way: <strong>handoff notes go stale and read as current.</strong> I picked up a checkpoint saying an effort was mid-flight with two open fixes. It had been finished and merged days earlier. Everything in the note had been true when written. Nothing in it said so.</p>
+
+  <p>The note is a starting point for verification, never a substitute. First action on resuming is to check the repository, not to trust the summary.</p>
+
+  <h2>What did not survive</h2>
+
+  <p>One thing I do not do any more.</p>
+
+  <p><strong>Unlimited review passes.</strong> I tried running the adversarial loop until it produced nothing at all. It does not converge — a reviewer told to find problems will eventually invent them, and I spent real time investigating findings that were internally consistent and false. The loop now runs until a pass returns nothing I have to adjudicate, which is usually two or three.</p>
+
+  <p>None of this makes agents more capable. It makes their output checkable, which turns out to be the part that was missing.</p>
+
+</div>
+
+</body>
+</html>
