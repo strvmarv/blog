@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>I Make One Agent Attack Another's Code — strvmarv</title>
+  <meta name="description" content="Every change I ship goes through two agents. The second one is told its job is to break the first one's work. Here is what that surfaces, what it gets wrong, and why the wording matters more than it should.">
+  <link rel="canonical" href="https://blog.paulmarv.in/posts/2026-08-21-agents-attacking-agents/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="strvmarv">
+  <meta property="og:title" content="I Make One Agent Attack Another's Code">
+  <meta property="og:description" content="Every change I ship goes through two agents. The second one is told its job is to break the first one's work. Here is what that surfaces, what it gets wrong, and why the wording matters more than it should.">
+  <meta property="og:url" content="https://blog.paulmarv.in/posts/2026-08-21-agents-attacking-agents/">
+  <meta property="og:image" content="https://blog.paulmarv.in/og/agents-attacking-agents.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="I Make One Agent Attack Another's Code">
+  <meta property="article:published_time" content="2026-08-21T00:00:00Z">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="I Make One Agent Attack Another's Code">
+  <meta name="twitter:description" content="Every change I ship goes through two agents. The second one is told its job is to break the first one's work. Here is what that surfaces, what it gets wrong, and why the wording matters more than it should.">
+  <meta name="twitter:image" content="https://blog.paulmarv.in/og/agents-attacking-agents.jpg">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../theme.js"></script>
+</head>
+<body>
+
+<header>
+  <a href="/" class="logo">strvmarv</a>
+  <nav>
+    <a href="/">Posts</a>
+    <a href="https://github.com/strvmarv">GitHub</a>
+    <button class="theme-toggle">dark</button>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="post-meta">
+    <span>August 21, 2026</span>
+    <span class="tag">agents</span>
+    <span class="tag">code-review</span>
+    <span class="tag">workflow</span>
+  </div>
+
+  <h1>I Make One Agent Attack Another's Code</h1>
+  <p class="subtitle">Every change I ship goes through two agents. The second one is told its job is to break the first one's work. Here is what that surfaces, what it gets wrong, and why the wording matters more than it should.</p>
+
+  <p>Every task in my workflow gets two agents. The first writes the code. The second is handed the diff and told, in as many words, that its job is to find what is wrong with it.</p>
+
+  <p>Not "review this." Not "any suggestions?" Attack it.</p>
+
+  <p>The difference is larger than the wording deserves to produce, and the reason is not that the second agent is smarter. It is that it is the only participant with nothing to defend.</p>
+
+  <h2>Why the author cannot do it</h2>
+
+  <p>Ask the agent that just wrote the code to review the code, and you get a summary of what it intended. That is not laziness — it is that the reasoning which produced the change is still in context, and that reasoning is exactly the thing that needs auditing. It already decided the edge case was unreachable. Asking it again gets the same answer with more confidence.</p>
+
+  <p>A separate agent, on a fresh context, gets the diff and nothing else. It never heard the argument for why the edge case was unreachable. So it asks.</p>
+
+  <p>Framing matters just as much as separation. The same model, same diff, two instructions:</p>
+
+<pre class="tui-block"><span class="accent">"Review this change."</span>
+
+<span class="dim">  The implementation looks clean and follows the existing
+  patterns. Error handling is present. Tests cover the main
+  paths. A few minor suggestions on naming.</span>
+
+<span class="accent">"Your job is to find what is wrong with this change.
+ Assume it is broken. Show me where."</span>
+
+<span class="warn">  1. The retry counter is incremented in the catch block but
+     the alarm reads a different field. Nothing pages.
+  2. The new status is never rendered — the UI only branches
+     on the old two values.
+  3. The test asserts the method was called, not that it did
+     anything.</span>
+</pre>
+
+  <p>The first response is not wrong. Everything in it is true. It is just answering a question I did not need answered.</p>
+
+  <h2>What it actually catches</h2>
+
+  <p>The findings cluster in one place: <strong>the seams between what the change did and what the surrounding system expects.</strong> Not syntax, not style, not anything a linter reaches.</p>
+
+  <p>The best one it ever found was a release blocker in an authentication change. Session tokens were being issued without an issued-at claim. Everything worked in testing. The failure mode was that the moment anything needed to invalidate sessions in bulk, there was no way to distinguish tokens issued before the event from tokens issued after — and the mechanism that was supposed to do that would have logged every user out permanently rather than once. Tests passed. It would have shipped.</p>
+
+  <p>A pattern I now expect: <strong>fields that are written and never read.</strong> A counter incremented on every dropped item, and nothing that reads the counter. A status value that a job can set and no consumer branches on. A retryable flag computed correctly and used to pick a log message. Each one is code that looks like a safeguard and is decoration. The author agent wrote them because the task implied them. Nothing in the task said anything had to consume them.</p>
+
+  <p>I eventually added a test for the general case — assert that every field on a particular result type is read somewhere in the source tree. It is a strange test to write. It has caught things.</p>
+
+  <h2>It is wrong often enough to matter</h2>
+
+  <p>This is the part most write-ups leave out. A reviewer told to find problems will find problems, including ones that do not exist.</p>
+
+  <p>It once flagged a migration-ordering hazard in a deployment change — confidently, with a plausible failure sequence. I spent twenty minutes on it. The hazard was not real: migrations were applied by a dedicated one-shot job that had always run before the application rolled, a documented pattern that predated the change by a year. The reviewer had reasoned correctly from an incomplete picture and produced a finding that was internally consistent and false.</p>
+
+  <p>So the output is a list of claims, not a list of defects. Every one gets adjudicated. Some get fixed, some get investigated and dismissed with a note explaining why, some turn out to be real but out of scope and get written down somewhere they will be seen again.</p>
+
+  <p>Performing agreement with a reviewer is as useless as performing agreement with a human one. The gate is that every finding gets a verdict — not that every finding gets a change.</p>
+
+  <h2>Nine passes</h2>
+
+  <p>On one front-end change I ran the review loop nine times. Passes one through three found real problems. Four through eight found progressively less. The ninth found a bug that had already shipped once: a column that never truncated, because the CSS property doing the truncating is inert on that element under the layout mode in use.</p>
+
+  <p>I would not have predicted that. The honest read is that the returns are lumpy rather than diminishing — most passes find little and occasionally one finds something no amount of testing would have. I have not found a way to know in advance which pass that is.</p>
+
+  <p>What I do now is simpler than a rule: the loop runs until a pass returns nothing I have to adjudicate. Usually that is two or three. Sometimes it is nine.</p>
+
+</div>
+
+</body>
+</html>
