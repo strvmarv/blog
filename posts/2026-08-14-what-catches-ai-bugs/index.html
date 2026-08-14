@@ -84,11 +84,9 @@
 <pre class="tui-block"><span class="prompt">$</span> git log --oneline --left-right --count main...HEAD
 <span class="warn">16</span>	<span class="dim">3</span>
 
-<span class="prompt">$</span> git log --oneline main ^HEAD <span class="dim">| head -4</span>
-<span class="dim">7b2c700e  feat: two-phase ticket retrieval
- 3a78db4a  refactor: collapse per-type reconcilers
- a0b13eea  test: replace substitute predicates
- 0d595e48  refactor: extract status enricher</span>
+<span class="dim">  16 commits on main that my branch has never seen
+   3 commits of mine that main has never seen
+   0 conflicts between them</span>
 </pre>
 
   <p>Sixteen commits had landed. My green run described a tree that no longer existed anywhere. The merge would produce a third tree — mine plus theirs — that had never been tested, and the merge itself was clean, so nothing would warn me.</p>
@@ -123,7 +121,7 @@
 
   <p>What has actually worked for me is embarrassingly simple: a second agent, given the change and told to find what is wrong with it. Not "review this." Not "any suggestions?" Told, explicitly, that its job is to break the claim. It has no authorship to defend and it did not absorb the assumptions that produced the code, so it asks the questions the first agent had already ruled out.</p>
 
-  <p>That is the next post.</p>
+  <p>Three bugs is a small sample and I would not read a methodology into it. But the blind spots are not random, and that seems worth more attention than another hundred tests.</p>
 
 </div>
 
