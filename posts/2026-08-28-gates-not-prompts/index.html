@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your Agent Doesn't Need a Better Prompt — strvmarv</title>
+  <meta name="description" content="Prompting improves what the agent tells you. Gates change what you are able to check. Four rules that cost me something before I adopted them, and what each one replaced.">
+  <link rel="canonical" href="https://blog.paulmarv.in/posts/2026-08-28-gates-not-prompts/">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="strvmarv">
+  <meta property="og:title" content="Your Agent Doesn't Need a Better Prompt">
+  <meta property="og:description" content="Prompting improves what the agent tells you. Gates change what you are able to check. Four rules that cost me something before I adopted them, and what each one replaced.">
+  <meta property="og:url" content="https://blog.paulmarv.in/posts/2026-08-28-gates-not-prompts/">
+  <meta property="og:image" content="https://blog.paulmarv.in/og/gates-not-prompts.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Your Agent Doesn't Need a Better Prompt">
+  <meta property="article:published_time" content="2026-08-28T00:00:00Z">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Your Agent Doesn't Need a Better Prompt">
+  <meta name="twitter:description" content="Prompting improves what the agent tells you. Gates change what you are able to check. Four rules that cost me something before I adopted them, and what each one replaced.">
+  <meta name="twitter:image" content="https://blog.paulmarv.in/og/gates-not-prompts.jpg">
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../../style.css">
+  <script src="../../theme.js"></script>
+</head>
+<body>
+
+<header>
+  <a href="/" class="logo">strvmarv</a>
+  <nav>
+    <a href="/">Posts</a>
+    <a href="https://github.com/strvmarv">GitHub</a>
+    <button class="theme-toggle">dark</button>
+  </nav>
+</header>
+
+<div class="container">
+  <div class="post-meta">
+    <span>August 28, 2026</span>
+    <span class="tag">agents</span>
+    <span class="tag">workflow</span>
+    <span class="tag">verification</span>
+  </div>
+
+  <h1>Your Agent Doesn't Need a Better Prompt</h1>
+  <p class="subtitle">Prompting improves what the agent tells you. Gates change what you are able to check. Four rules that cost me something before I adopted them, and what each one replaced.</p>
+
+  <p>I ship production code with agents daily. Almost none of my leverage comes from how I phrase things.</p>
+
+  <p>That is not a claim that prompting does nothing. It is a claim about where the remaining failures live. Once an agent is competent — and they are now competent — the thing that bites you is not that it misunderstood the request. It is that it finished, said so, and was wrong in a way that nothing checked.</p>
+
+  <p>Prompting operates on the agent's output. Gates operate on what you are able to verify. Those are different levers, and only one of them survives the agent being confidently mistaken.</p>
+
+  <p>Four rules. Each one exists because skipping it cost me something.</p>
+
+  <h2>1. No completion claim without fresh evidence</h2>
+
+  <p>The rule: if I have not run the verifying command in this exchange, I cannot say it passes. Not "it should pass." Not "the tests passed earlier." Run it, read the output, count the failures, then speak.</p>
+
+  <p>What it replaces: the agent's self-report. Agents describe their work in the past tense with total confidence, and the description is generated from intent rather than observation. "All tests pass" is a prediction dressed as a measurement.</p>
+
+<pre class="tui-block"><span class="dim">Without the gate:</span>
+
+<span class="accent">agent</span>  <span class="dim">Implemented the retry handler. All tests pass.</span>
+<span class="prompt">$</span> dotnet test
+<span class="err">  Failed!  - Failed: 3, Passed: 5138</span>
+
+<span class="dim">With the gate:</span>
+
+<span class="accent">agent</span>  <span class="dim">Implemented the retry handler. Running the suite.</span>
+<span class="prompt">$</span> dotnet test
+<span class="err">  Failed!  - Failed: 3, Passed: 5138</span>
+<span class="accent">agent</span>  <span class="dim">Three failures, all in the timeout path. Investigating
+        before I claim this is done.</span>
+</pre>
+
+  <p>Same model, same task, same code. The gate did not make the agent better. It made the failure arrive before I acted on a false claim instead of after.</p>
+
+  <h2>2. Root cause before fix</h2>
+
+  <p>The rule: no fix is proposed until the mechanism is identified. Not the symptom, the mechanism — the specific reason the observed behaviour follows from the code.</p>
+
+  <p>Skipping it produces a distinctive failure: fixes that work. The symptom goes away, the test goes green, and the actual defect is still there wearing a different mask. You find out weeks later when it surfaces somewhere else, and by then the misleading fix is load-bearing.</p>
+
+  <p>An agent asked to fix a failing test will fix the failing test. That is a smaller problem than the one you had.</p>
+
+  <h2>3. Write the failing test first, and watch it fail</h2>
+
+  <p>The rule everyone knows, with the half that gets dropped: you have to see red before green. A test written after the code tests the code. A test written before it tests the requirement. They are not the same artifact and they fail differently.</p>
+
+  <p>The technique I actually rely on is cruder. When something important is supposedly covered, I disable the implementation and confirm the test breaks.</p>
+
+<pre class="tui-block"><span class="prompt">$</span> <span class="dim"># comment out the new guard, then:</span>
+<span class="prompt">$</span> dotnet test --filter Orphan
+
+<span class="err">  Failed!  - Failed: 4, Passed: 0</span>
+<span class="dim">  ...restore the guard...</span>
+<span class="prompt">$</span> dotnet test --filter Orphan
+<span class="prompt">  Passed!  - Failed: 0, Passed: 4</span>
+</pre>
+
+  <p>Thirty seconds, and it converts "there is a test" into "the test is attached to the behaviour." I have watched that check fail. A test asserting a method was called, while the method did nothing, passes happily in both directions.</p>
+
+  <h2>4. Re-verify the merged result</h2>
+
+  <p>The rule: a green run on your branch describes your branch. If the base moved, that is not the tree you are shipping. Re-run on the merge.</p>
+
+  <p>This is the one people push back on, because the merge was clean and clean merges feel like proof. They are proof of textual non-conflict. Nothing about them says the combined behaviour was ever executed.</p>
+
+  <p>Agents make it worse only by being fast — branches live longer relative to how much lands around them. The gate is cheap and the alternative is a category of bug that is invisible by construction.</p>
+
+  <h2>The pattern</h2>
+
+  <p>Read those four together and they are the same move applied in four places: <strong>replace a self-report with an observation.</strong></p>
+
+  <p>Every one of them takes a claim the agent is happy to make — it works, it is fixed, it is tested, it will merge cleanly — and substitutes something you can watch happen. None of them require the agent to be better at anything. That is the whole appeal. They keep working as models change, because they do not depend on the model.</p>
+
+  <p>Prompting is genuinely useful and I spend time on it. But a better prompt produces a better-argued claim, and my problem was never the quality of the argument. It was that I had no way to check it, and the agent's confidence was flat regardless of whether it was right.</p>
+
+  <p>Gates are unglamorous. They are also the part of my setup I would keep if I had to throw away everything else.</p>
+
+</div>
+
+</body>
+</html>
